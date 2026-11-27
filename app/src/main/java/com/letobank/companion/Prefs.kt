@@ -1,6 +1,7 @@
 package com.letobank.companion
 
 import android.content.Context
+import androidx.core.content.edit
 
 /** Small key/value store for the server address, token and cached metadata. */
 class Prefs(context: Context) {
@@ -10,19 +11,19 @@ class Prefs(context: Context) {
     var serverUrl: String
         get() = sp.getString(KEY_URL, "").orEmpty()
         set(value) {
-            sp.edit().putString(KEY_URL, value.trim().trimEnd('/')).apply()
+            sp.edit { putString(KEY_URL, value.trim().trimEnd('/')) }
         }
 
     var token: String
         get() = sp.getString(KEY_TOKEN, "").orEmpty()
         set(value) {
-            sp.edit().putString(KEY_TOKEN, value.trim()).apply()
+            sp.edit { putString(KEY_TOKEN, value.trim()) }
         }
 
     var metaJson: String
         get() = sp.getString(KEY_META, "").orEmpty()
         set(value) {
-            sp.edit().putString(KEY_META, value).apply()
+            sp.edit { putString(KEY_META, value) }
         }
 
     val meta: Meta
@@ -31,7 +32,7 @@ class Prefs(context: Context) {
     var lastSync: Long
         get() = sp.getLong(KEY_LAST_SYNC, 0L)
         set(value) {
-            sp.edit().putLong(KEY_LAST_SYNC, value).apply()
+            sp.edit { putLong(KEY_LAST_SYNC, value) }
         }
 
     val configured: Boolean
