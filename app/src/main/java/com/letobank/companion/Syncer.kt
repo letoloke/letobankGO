@@ -39,7 +39,7 @@ object Syncer {
         )
     }
 
-    /** Sends the outbox, then refreshes the cached reference data. */
+    /** Sends the outbox and refreshes the cached reference data. */
     suspend fun syncNow(context: Context): SyncOutcome = withContext(Dispatchers.IO) {
         val prefs = Prefs(context)
         if (!prefs.configured) {
@@ -54,51 +54,61 @@ object Syncer {
 
         var inserted = 0
         var failed = 0
+        var postFailure: SyncException? = null
+
         val items = db.pending()
         if (items.isNotEmpty()) {
-            val outcome = try {
-                client.post(items)
-            } catch (error: SyncException) {
-                return@withContext SyncOutcome(
-                    ok = false,
-                    retryable = error.retryable,
-                    remaining = items.size,
-                    message = error.message ?: "network error",
-                )
-            }
-            if (outcome.accepted.isNotEmpty()) {
-                db.delete(outcome.accepted)
-                inserted = outcome.accepted.size
-            }
-            if (outcome.errors.isNotEmpty()) {
-                outcome.errors.forEach { (uuid, message) ->
-                    db.markError(listOf(uuid), message)
+            try {
+                val outcome = client.post(items)
+                if (outcome.accepted.isNotEmpty()) {
+                    db.delete(outcome.accepted)
+                    inserted = outcome.accepted.size
                 }
-                failed = outcome.errors.size
+                if (outcome.errors.isNotEmpty()) {
+                    outcome.errors.forEach { (uuid, message) ->
+                        db.markError(listOf(uuid), message)
+                    }
+                    failed = outcome.errors.size
+                }
+            } catch (error: SyncException) {
+                postFailure = error
             }
         }
 
-        // Fresh accounts/categories keep the form in step with the desktop.
-        runCatching {
+        // Reference data is fetched every time: it is what the form needs to
+        // label accounts, categories and payees.
+        var metaFailure: SyncException? = null
+        var metaSummary = ""
+        try {
             val raw = client.metaRaw()
-            if (Meta.parse(raw) != null) {
+            val parsed = Meta.parse(raw)
+            if (parsed == null) {
+                metaFailure = SyncException("unreadable reference data")
+            } else {
                 prefs.metaJson = raw
                 prefs.lastSync = System.currentTimeMillis()
+                metaSummary = "${parsed.accounts.size} accounts · " +
+                    "${parsed.categories.size} categories · " +
+                    "${parsed.payees.size} payees · ${parsed.tags.size} tags"
             }
+        } catch (error: SyncException) {
+            metaFailure = error
         }
 
+        val error = postFailure ?: metaFailure
+        prefs.lastError = error?.message.orEmpty()
         val remaining = db.count()
         SyncOutcome(
-            ok = true,
-            retryable = false,
+            ok = error == null,
+            retryable = (postFailure?.retryable ?: false) ||
+                (metaFailure?.retryable ?: false),
             inserted = inserted,
             failed = failed,
             remaining = remaining,
             message = when {
-                inserted > 0 -> "Sent $inserted to LetoBank"
-                failed > 0 -> "$failed rejected, $remaining waiting"
-                remaining > 0 -> "$remaining waiting"
-                else -> "Up to date"
+                error != null -> error.message ?: "sync failed"
+                inserted > 0 -> "sent $inserted · $metaSummary"
+                else -> "up to date · $metaSummary"
             },
         )
     }

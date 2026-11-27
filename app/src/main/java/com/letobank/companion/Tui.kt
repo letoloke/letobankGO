@@ -235,10 +235,18 @@ fun TuiLink(label: String, onClick: () -> Unit) {
 @Composable
 fun TuiStatusBar(
     configured: Boolean,
+    lastError: String,
     pending: Int,
     lastSync: Long,
     version: String,
 ) {
+    val linked = configured && lastError.isBlank() && lastSync > 0
+    val linkLabel = when {
+        !configured -> "○ NO LINK"
+        lastError.isNotBlank() -> "! SYNC FAIL"
+        linked -> "● LINK"
+        else -> "○ WAIT"
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -249,12 +257,12 @@ fun TuiStatusBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (configured) "● LINK" else "○ NO LINK",
+            linkLabel,
             style = MaterialTheme.typography.labelSmall,
-            color = if (configured) {
-                MaterialTheme.colorScheme.secondary
-            } else {
-                MaterialTheme.colorScheme.error
+            color = when {
+                !configured || lastError.isNotBlank() -> MaterialTheme.colorScheme.error
+                linked -> MaterialTheme.colorScheme.secondary
+                else -> dim
             },
             fontWeight = FontWeight.Bold,
         )

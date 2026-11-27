@@ -1,6 +1,7 @@
 package com.letobank.companion
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -152,6 +154,7 @@ fun CaptureScreen(
         bottomBar = {
             TuiStatusBar(
                 configured = prefs.configured,
+                lastError = prefs.lastError,
                 pending = pending.size,
                 lastSync = prefs.lastSync,
                 version = BuildConfig.VERSION_NAME,
@@ -180,6 +183,23 @@ fun CaptureScreen(
                         color = dim,
                     )
                     TuiButton("OPEN SETTINGS", onOpenSettings)
+                }
+            }
+
+            if (prefs.configured && prefs.lastError.isNotBlank()) {
+                TuiPanel("SYNC PROBLEM") {
+                    Text(
+                        prefs.lastError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        "LetoBank may be closed, on another network, or the " +
+                            "token may be wrong. Saved captures stay in the " +
+                            "outbox until this clears.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = dim,
+                    )
                 }
             }
 
@@ -272,6 +292,45 @@ fun CaptureScreen(
                 }
 
                 TuiField("TAGS", tags, { tags = it })
+                if (meta.tags.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        meta.tags.forEach { tag ->
+                            val selected = tags.split(',')
+                                .map { it.trim() }
+                                .any { it.equals(tag, ignoreCase = true) }
+                            Text(
+                                "[$tag]",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier
+                                    .border(
+                                        1.dp,
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
+                                    )
+                                    .background(
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    )
+                                    .clickable { tags = toggleTag(tags, tag) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
                 TuiField("MEMO", memo, { memo = it }, singleLine = false, minLines = 2)
                 TuiField("NUMBER", number, { number = it })
 
@@ -417,6 +476,19 @@ private fun String.filterAmount(): String {
 }
 
 private fun roundMoney(value: Double): Double = Math.round(value * 100.0) / 100.0
+
+private fun toggleTag(current: String, tag: String): String {
+    val parts = current.split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+    val present = parts.any { it.equals(tag, ignoreCase = true) }
+    val next = if (present) {
+        parts.filterNot { it.equals(tag, ignoreCase = true) }
+    } else {
+        parts + tag
+    }
+    return next.joinToString(",")
+}
 
 private fun statusLabel(value: String): String = when (value) {
     "none" -> "None"

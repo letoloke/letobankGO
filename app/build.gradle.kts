@@ -15,8 +15,8 @@ android {
         applicationId = "com.letobank.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
 
     buildTypes {
@@ -52,4 +52,6 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for local JVM tests; android.jar only ships stubs.
+    testImplementation("org.json:json:20240303")
 }

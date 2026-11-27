@@ -35,6 +35,13 @@ class Prefs(context: Context) {
             sp.edit { putLong(KEY_LAST_SYNC, value) }
         }
 
+    /** Last sync failure, empty when the last attempt succeeded. */
+    var lastError: String
+        get() = sp.getString(KEY_LAST_ERROR, "").orEmpty()
+        set(value) {
+            sp.edit { putString(KEY_LAST_ERROR, value) }
+        }
+
     val configured: Boolean
         get() = serverUrl.isNotBlank() && token.isNotBlank()
 
@@ -43,5 +50,6 @@ class Prefs(context: Context) {
         const val KEY_TOKEN = "token"
         const val KEY_META = "meta_json"
         const val KEY_LAST_SYNC = "last_sync"
+        const val KEY_LAST_ERROR = "last_error"
     }
 }

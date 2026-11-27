@@ -16,6 +16,11 @@ the phone never edits or deletes anything.
   and the full text is kept as the memo.
 - **Terminal-inspired UI**: monospace type, boxed panels, cyan/green accents and
   a bottom status line, in the spirit of btop++ and superfile.
+- **Tells you when sync fails**: the status line shows `! SYNC FAIL`, the form
+  shows the exact error, and Settings reports how much reference data arrived
+  (accounts, categories, payees, tags).
+- **Desktop tags as chips**: the tags fetched from LetoBank appear under the
+  Tags field and toggle on tap.
 
 ## Pairing
 

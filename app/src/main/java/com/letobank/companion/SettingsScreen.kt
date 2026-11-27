@@ -101,13 +101,20 @@ fun SettingsScreen(onBack: () -> Unit) {
                         prefs.lastSync = System.currentTimeMillis()
                     }
                     val accounts = meta?.accounts?.size ?: 0
+                    val categories = meta?.categories?.size ?: 0
+                    val payees = meta?.payees?.size ?: 0
                     "ok: ${ping.optString("app")} ${ping.optString("version")} — " +
-                        "$accounts accounts"
+                        "$accounts accounts, $categories categories, $payees payees"
                 }
             }
             busy = false
             failed = result.isFailure
             status = result.getOrElse { "fail: ${it.message}" }
+            prefs.lastError = if (failed) {
+                result.exceptionOrNull()?.message ?: "connection failed"
+            } else {
+                ""
+            }
             tick++
         }
     }
@@ -117,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         bottomBar = {
             TuiStatusBar(
                 configured = prefs.configured,
+                lastError = prefs.lastError,
                 pending = waiting,
                 lastSync = prefs.lastSync,
                 version = BuildConfig.VERSION_NAME,
@@ -200,6 +208,34 @@ fun SettingsScreen(onBack: () -> Unit) {
                         } else {
                             MaterialTheme.colorScheme.secondary
                         },
+                    )
+                }
+            }
+
+            TuiPanel("REFERENCE DATA") {
+                val meta = prefs.meta
+                Text(
+                    "accounts ${meta.accounts.size} · categories ${meta.categories.size}",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "payees ${meta.payees.size} · tags ${meta.tags.size} · " +
+                        "payments ${meta.payments.size}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = dim,
+                )
+                if (meta.accounts.isEmpty()) {
+                    Text(
+                        "none yet — tap SAVE & TEST",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (prefs.lastError.isNotBlank()) {
+                    Text(
+                        "last error: ${prefs.lastError}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
