@@ -54,7 +54,11 @@ import java.util.UUID
 import kotlin.math.abs
 
 @Composable
-fun CaptureScreen(onOpenSettings: () -> Unit) {
+fun CaptureScreen(
+    sharedText: String?,
+    onSharedConsumed: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val meta = remember(prefs.metaJson) { prefs.meta }
@@ -91,6 +95,16 @@ fun CaptureScreen(onOpenSettings: () -> Unit) {
             refresh++
             if (!outcome.ok) snackbar.showSnackbar(outcome.message)
         }
+    }
+    LaunchedEffect(sharedText) {
+        if (sharedText.isNullOrBlank()) return@LaunchedEffect
+        val draft = ShareParser.parse(sharedText)
+        if (draft.amount.isNotBlank()) amountText = draft.amount
+        if (draft.payee.isNotBlank()) payee = draft.payee
+        if (draft.memo.isNotBlank()) memo = draft.memo
+        expense = draft.expense
+        onSharedConsumed()
+        snackbar.showSnackbar("Prefilled from shared text — review before saving")
     }
 
     fun syncNow() {

@@ -11,6 +11,9 @@ the phone never edits or deletes anything.
   immediately after Save and when the app opens.
 - **Retries are safe**: every row carries a `uuid`; LetoBank answers
   `duplicate` for one it already has, so a dropped connection cannot double-post.
+- **Share into it**: send a bank SMS or notification from any app through the
+  Android share sheet; the amount, payee and expense/income hint are filled in
+  and the full text is kept as the memo.
 
 ## Pairing
 
@@ -38,6 +41,25 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Or open the folder in Android Studio and press Run. `local.properties` points at
 the SDK (`~/Android/Sdk`); Studio rewrites it if needed.
 
+## Sharing text into it
+
+Select the text of a bank SMS or notification, tap **Share**, pick **LetoBank**
+(appears for `text/plain` shares). The form opens with a best-effort draft:
+
+- **Amount** — the first `$`/`MXN`/`USD` amount, else a number after
+  `por`/`importe`/`cargo`/`monto`/`total`, else a bare `123.45`-style number.
+  `1,250.40` and `1.234,56` are both understood.
+- **Payee** — the text after `en`/`at`, falling back to `de`; trailing clauses
+  like `con tu tarjeta` are dropped.
+- **Expense/income** — switched to income when the text says
+  `abono`, `depósito`, `recibiste`, `ingreso`, `nómina`, `reembolso` or
+  `salario`.
+- **Memo** — the whole shared text, so it stays searchable.
+
+This is heuristic on purpose: nothing is saved until you press **Save**, and
+the snackbar reminds you to check the fields. The parser is covered by unit
+tests (`./gradlew :app:testDebugUnitTest`).
+
 ## What the form sends
 
 | Field | Notes |
@@ -61,6 +83,7 @@ app/src/main/java/com/letobank/companion/
   CaptureScreen.kt    the form, pending outbox and manual "Sync now"
   SettingsScreen.kt   server address, token, test connection
   QueueDb.kt          SQLite outbox (one table)
+  ShareParser.kt      amount/payee extraction from shared text
   SyncClient.kt       HttpURLConnection client, no third-party HTTP stack
   Syncer.kt           post + meta refresh, WorkManager periodic job
   Meta.kt, Prefs.kt   cached reference data and settings
@@ -70,6 +93,6 @@ app/src/main/java/com/letobank/companion/
 ## Not implemented yet
 
 - Editing or deleting transactions (intentionally: append-only sync).
-- Share-sheet and home-screen widget.
+- Home-screen widget.
 - Split transactions and transfers.
 - Multi-server profiles.
