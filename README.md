@@ -1,6 +1,6 @@
-# LetoBank Companion (Android)
+# LetoBank GO
 
-Small capture-only companion for [LetoBank](https://github.com/letoloke/letobank).
+Small capture-only Android companion for [LetoBank](https://github.com/letoloke/letobank).
 It records a transaction in a few taps, keeps it in a local outbox, and sends it to
 the desktop app over the local network. The desktop remains the source of truth:
 the phone never edits or deletes anything.
