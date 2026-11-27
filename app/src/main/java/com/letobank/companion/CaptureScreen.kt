@@ -264,12 +264,13 @@ fun CaptureScreen(
                     }
                 }
 
-                TuiSelector(
+                TuiCombo(
                     "CATEGORY",
                     category,
                     meta.categories,
-                    allowBlank = true,
-                ) { category = it }
+                    { category = it },
+                    hint = "type a name — 'Parent : Child' creates a subcategory",
+                )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TuiSelector(

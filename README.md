@@ -120,7 +120,7 @@ tests (`./gradlew :app:testDebugUnitTest`).
 | Account | must match a desktop account name |
 | Amount + Expense/Income | sent signed; negative is an expense |
 | Payee, Memo, Tags, Number | free text |
-| Category | optional; unknown categories are created on the desktop |
+| Category | optional; type any name (`Parent : Child` builds a subcategory) or pick an existing one — unknown categories are created on the desktop |
 | Payment, Status | optional; status defaults to `cleared` |
 
 Reference data (accounts, categories, payees, payments, tags, statuses) comes

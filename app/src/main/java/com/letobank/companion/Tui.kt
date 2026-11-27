@@ -3,6 +3,7 @@ package com.letobank.companion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -72,6 +74,19 @@ fun TuiPanel(
     }
 }
 
+@Composable
+private fun tuiFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
+    unfocusedLabelColor = dim,
+    cursorColor = MaterialTheme.colorScheme.primary,
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+)
+
 /** Terminal-style text field: square, transparent, uppercase label. */
 @Composable
 fun TuiField(
@@ -92,19 +107,111 @@ fun TuiField(
         textStyle = MaterialTheme.typography.bodyLarge,
         shape = MaterialTheme.shapes.small,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            focusedLabelColor = MaterialTheme.colorScheme.primary,
-            unfocusedLabelColor = dim,
-            cursorColor = MaterialTheme.colorScheme.primary,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        ),
+        colors = tuiFieldColors(),
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * Text field that can also pick from [options].
+ *
+ * Typing is the primary interaction: the dropdown is only a browser for what
+ * already exists. This is what lets the user enter a new category name.
+ */
+@Composable
+fun TuiCombo(
+    label: String,
+    value: String,
+    options: List<String>,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Column(
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                label = { Text(label) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                shape = MaterialTheme.shapes.small,
+                colors = tuiFieldColors(),
+                trailingIcon = {
+                    Text(
+                        "▾",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable { open = true }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (!hint.isNullOrBlank()) {
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = dim,
+                )
+            }
+
+            val matches = remember(value, options) {
+                val typed = value.trim()
+                if (typed.isEmpty()) {
+                    emptyList()
+                } else {
+                    options
+                        .filter { it.contains(typed, ignoreCase = true) }
+                        .filter { !it.equals(typed, ignoreCase = true) }
+                        .take(5)
+                }
+            }
+            if (matches.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    matches.forEach { match ->
+                        Text(
+                            "[ $match ]",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .border(1.dp, MaterialTheme.colorScheme.outline)
+                                .clickable { onValueChange(match) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("— none —") },
+                onClick = {
+                    onValueChange("")
+                    open = false
+                },
+            )
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onValueChange(option)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
 }
 
 /** Square selector that opens a terminal-looking dropdown. */
