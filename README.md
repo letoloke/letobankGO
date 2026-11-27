@@ -21,6 +21,8 @@ the phone never edits or deletes anything.
   (accounts, categories, payees, tags).
 - **Desktop tags as chips**: the tags fetched from LetoBank appear under the
   Tags field and toggle on tap.
+- **Offline help**: Settings → **CONNECTION HELP** explains the firewall rule,
+  the browser reachability test and the USB fallback, without needing a network.
 
 ## Pairing
 
@@ -37,6 +39,48 @@ You can still paste the printed address and token manually.
 
 Both devices must be on the same network. The endpoint speaks plain HTTP and is
 protected only by the token, so treat it as a home-LAN tool.
+
+## Can't connect?
+
+Settings has a **CONNECTION HELP** button with this same information, so it is
+available on the phone without a network. The status line shows `! SYNC FAIL`
+and the form shows the exact error when something breaks.
+
+1. **Desktop firewall.** On Arch/Omarchy with `ufw` enabled (the default input
+   policy is `DROP`), connections from the phone time out. Allow the port:
+
+   ```bash
+   # allow from any network
+   sudo ufw allow 8787/tcp
+
+   # or only your home subnet (adjust to yours)
+   sudo ufw allow from 192.168.1.0/24 to any port 8787 proto tcp
+
+   sudo ufw status numbered
+   ```
+
+2. **Same network.** The phone and the laptop must be on the same Wi-Fi. Guest
+   networks often isolate clients from each other.
+
+3. **Reachability test.** Open `http://<laptop-ip>:8787/api/ping` in the phone
+   browser. A JSON reply about a missing sync token means the phone can reach
+   LetoBank; a timeout means firewall, wrong address or client isolation.
+
+4. **USB fallback.** With USB debugging enabled:
+
+   ```bash
+   adb reverse tcp:8787 tcp:8787
+   ```
+
+   then set the server to `http://127.0.0.1:8787`. This bypasses Wi-Fi isolation
+   but needs the cable.
+
+| Message | Meaning |
+|---|---|
+| `failed to connect … after 8000ms` | firewall, wrong address, or desktop closed |
+| `invalid or missing sync token` | re-scan the QR or paste the token again |
+| `unknown account: …` | the account was renamed or deleted on the desktop |
+| `date must be YYYY-MM-DD` | a queued row is malformed |
 
 ## Building
 

@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+private enum class Screen { CAPTURE, SETTINGS, HELP }
+
 class MainActivity : ComponentActivity() {
 
     /**
@@ -17,28 +19,34 @@ class MainActivity : ComponentActivity() {
      */
     private var pendingShare by mutableStateOf<String?>(null)
 
-    /** Which screen is showing. Back goes from Settings to capture. */
-    private var showingSettings by mutableStateOf(false)
+    /** Which screen is showing. Back walks Help → Settings → Capture. */
+    private var screen by mutableStateOf(Screen.CAPTURE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Syncer.schedulePeriodic(this)
         pendingShare = sharedText(intent)
-        showingSettings = !Prefs(this).configured
+        screen = if (Prefs(this).configured) Screen.CAPTURE else Screen.SETTINGS
 
         setContent {
             LetoBankTheme {
-                BackHandler(enabled = showingSettings) {
-                    showingSettings = false
+                BackHandler(enabled = screen != Screen.CAPTURE) {
+                    screen = when (screen) {
+                        Screen.HELP -> Screen.SETTINGS
+                        else -> Screen.CAPTURE
+                    }
                 }
-                if (showingSettings) {
-                    SettingsScreen(onBack = { showingSettings = false })
-                } else {
-                    CaptureScreen(
+                when (screen) {
+                    Screen.CAPTURE -> CaptureScreen(
                         sharedText = pendingShare,
                         onSharedConsumed = { pendingShare = null },
-                        onOpenSettings = { showingSettings = true },
+                        onOpenSettings = { screen = Screen.SETTINGS },
                     )
+                    Screen.SETTINGS -> SettingsScreen(
+                        onBack = { screen = Screen.CAPTURE },
+                        onOpenHelp = { screen = Screen.HELP },
+                    )
+                    Screen.HELP -> HelpScreen(onBack = { screen = Screen.SETTINGS })
                 }
             }
         }
@@ -49,8 +57,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         val share = sharedText(intent)
         pendingShare = share
-        // A share should show the form, even if Settings was open.
-        if (share != null) showingSettings = false
+        // A share should show the form, wherever the user was.
+        if (share != null) screen = Screen.CAPTURE
     }
 
     private fun sharedText(intent: Intent?): String? {

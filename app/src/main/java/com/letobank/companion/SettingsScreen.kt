@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenHelp: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -210,6 +210,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                         },
                     )
                 }
+
+                TuiButton("CONNECTION HELP", onOpenHelp, primary = false)
             }
 
             TuiPanel("REFERENCE DATA") {
