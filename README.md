@@ -23,9 +23,10 @@ the phone never edits or deletes anything.
    LAN sync: http://<your-lan-ip>:8787  token: <generated-token>
    ```
 
-2. On the phone open **Settings**, paste the address and the token, then
-   **Save & test**. A working pair reports the desktop app version and the
-   number of accounts.
+2. On the desktop open **Tools → Connect LetoBank GO (QR)…**.
+3. On the phone open **Settings → Scan QR code** and scan the desktop QR. The address and token are filled in automatically; tap **Save & test**.
+
+You can still paste the printed address and token manually.
 
 Both devices must be on the same network. The endpoint speaks plain HTTP and is
 protected only by the token, so treat it as a home-LAN tool.

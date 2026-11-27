@@ -1,5 +1,6 @@
 package com.letobank.companion
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +52,23 @@ fun SettingsScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var waiting by remember { mutableStateOf(0) }
     var tick by remember { mutableStateOf(0) }
+
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents == null) return@rememberLauncherForActivityResult
+        val pairing = Pairing.parse(contents)
+        if (pairing == null) {
+            failed = true
+            status = "That QR code is not a LetoBank pairing code."
+            return@rememberLauncherForActivityResult
+        }
+        url = pairing.serverUrl
+        token = pairing.token
+        prefs.serverUrl = pairing.serverUrl
+        prefs.token = pairing.token
+        failed = false
+        status = "QR scanned. Tap Save & test to connect."
+    }
 
     LaunchedEffect(tick) {
         waiting = withContext(Dispatchers.IO) { QueueDb(context).count() }
@@ -105,12 +125,27 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             Text(
-                "Run LetoBank on the desktop. The terminal prints " +
-                    "\"LAN sync: http://… token: …\"; use those two values here. " +
-                    "Both devices must be on the same network.",
+                "On the desktop open Tools → Connect LetoBank GO (QR)… and " +
+                    "scan the code here. You can also paste the address and " +
+                    "token printed in the terminal. Both devices must be on " +
+                    "the same network.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            OutlinedButton(
+                onClick = {
+                    val options = ScanOptions()
+                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setPrompt("Scan the LetoBank QR code")
+                        .setBeepEnabled(false)
+                        .setOrientationLocked(false)
+                    scanLauncher.launch(options)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Scan QR code")
+            }
 
             OutlinedTextField(
                 value = url,
