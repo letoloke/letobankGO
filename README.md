@@ -123,6 +123,11 @@ tests (`./gradlew :app:testDebugUnitTest`).
 | Category | optional; type any name (`Parent : Child` builds a subcategory) or pick an existing one — unknown categories are created on the desktop |
 | Payment, Status | optional; status defaults to `cleared` |
 
+After **Save**, the form clears for the next capture: amount, payee,
+category, memo, tags, number and payment are emptied and status returns to
+`cleared`. The date and account stay, since consecutive entries usually
+share them.
+
 Reference data (accounts, categories, payees, payments, tags, statuses) comes
 from `GET /api/meta` and is cached locally, so the form still works when the
 desktop is off. Captures queue up and drain when it is back.

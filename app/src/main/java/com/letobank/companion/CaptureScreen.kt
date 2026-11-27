@@ -138,11 +138,16 @@ fun CaptureScreen(
                 error = null,
             ),
         )
+        // Reset the form for the next capture. Date and account stay, since
+        // consecutive entries usually share them.
         payee = ""
         amountText = ""
+        category = ""
         memo = ""
         tags = ""
         number = ""
+        payment = ""
+        status = "cleared"
         refresh++
         scope.launch { snackbar.showSnackbar("saved to outbox") }
         if (prefs.configured) syncNow()
