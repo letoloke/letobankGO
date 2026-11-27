@@ -1,9 +1,10 @@
 package com.letobank.companion
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,26 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +53,7 @@ fun CaptureScreen(
     val meta = remember(prefs.metaJson) { prefs.meta }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
 
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
     var account by remember { mutableStateOf("") }
@@ -104,7 +94,7 @@ fun CaptureScreen(
         if (draft.memo.isNotBlank()) memo = draft.memo
         expense = draft.expense
         onSharedConsumed()
-        snackbar.showSnackbar("Prefilled from shared text — review before saving")
+        snackbar.showSnackbar("prefilled from shared text — review before saving")
     }
 
     fun syncNow() {
@@ -120,11 +110,11 @@ fun CaptureScreen(
     fun save() {
         val amount = amountText.trim().replace(',', '.').toDoubleOrNull()
         if (amount == null || amount == 0.0) {
-            scope.launch { snackbar.showSnackbar("Enter an amount") }
+            scope.launch { snackbar.showSnackbar("enter an amount") }
             return
         }
         if (account.isBlank()) {
-            scope.launch { snackbar.showSnackbar("Pick an account") }
+            scope.launch { snackbar.showSnackbar("pick an account") }
             return
         }
         val signed = if (expense) -abs(amount) else abs(amount)
@@ -152,359 +142,269 @@ fun CaptureScreen(
         tags = ""
         number = ""
         refresh++
-        scope.launch { snackbar.showSnackbar("Saved") }
+        scope.launch { snackbar.showSnackbar("saved to outbox") }
         if (prefs.configured) syncNow()
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar) { TuiSnackbar(it) } },
+        bottomBar = {
+            TuiStatusBar(
+                configured = prefs.configured,
+                pending = pending.size,
+                lastSync = prefs.lastSync,
+                version = BuildConfig.VERSION_NAME,
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp)
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "LetoBank",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        "Quick capture",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = onOpenSettings) { Text("Settings") }
-            }
+            Spacer(Modifier.height(4.dp))
+            Header(onOpenSettings)
 
             if (!prefs.configured) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("Not connected", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Start LetoBank on the desktop and copy the address and " +
-                                "token it prints in the terminal.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Button(onClick = onOpenSettings) { Text("Connect") }
-                    }
-                }
-            } else if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Column(
-                    Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FilterChip(
-                            selected = expense,
-                            onClick = { expense = true },
-                            label = { Text("Expense") },
-                        )
-                        FilterChip(
-                            selected = !expense,
-                            onClick = { expense = false },
-                            label = { Text("Income") },
-                        )
-                        Spacer(Modifier.weight(1f))
-                        DateButton(date = date, onDate = { date = it })
-                    }
-
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it.filterAmount() },
-                        label = { Text("Amount") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Selector(
-                        label = "Account",
-                        value = account,
-                        options = meta.accounts,
-                        onSelect = { account = it },
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(
-                            value = payee,
-                            onValueChange = { payee = it },
-                            label = { Text("Payee") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        val suggestions = remember(payee, meta.payees) {
-                            if (payee.trim().length < 2) {
-                                emptyList()
-                            } else {
-                                meta.payees
-                                    .filter { it.contains(payee.trim(), ignoreCase = true) }
-                                    .take(4)
-                            }
-                        }
-                        if (suggestions.isNotEmpty()) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            ) {
-                                suggestions.forEach { suggestion ->
-                                    AssistChip(
-                                        onClick = { payee = suggestion },
-                                        label = { Text(suggestion) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Selector(
-                        label = "Category",
-                        value = category,
-                        options = meta.categories,
-                        onSelect = { category = it },
-                        allowBlank = true,
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Selector(
-                            label = "Payment",
-                            value = payment,
-                            options = meta.payments,
-                            onSelect = { payment = it },
-                            allowBlank = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Selector(
-                            label = "Status",
-                            value = statusLabel(status),
-                            options = meta.statuses.map(::statusLabel),
-                            onSelect = { label ->
-                                status = meta.statuses.firstOrNull {
-                                    statusLabel(it) == label
-                                } ?: "cleared"
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = tags,
-                        onValueChange = { tags = it },
-                        label = { Text("Tags") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = memo,
-                        onValueChange = { memo = it },
-                        label = { Text("Memo") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = number,
-                        onValueChange = { number = it },
-                        label = { Text("Number") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Button(
-                        onClick = { save() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text("Save")
-                    }
-                }
-            }
-
-            if (pending.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                TuiPanel("CONNECTION") {
+                    Text("no server configured", color = MaterialTheme.colorScheme.error)
                     Text(
-                        "Waiting to sync (${pending.size})",
-                        style = MaterialTheme.typography.titleMedium,
+                        "run LetoBank on the desktop and copy the address + token " +
+                            "it prints in the terminal",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = dim,
                     )
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { syncNow() }) { Text("Sync now") }
+                    TuiButton("OPEN SETTINGS", onOpenSettings)
                 }
-                pending.forEach { item ->
-                    PendingRow(item)
-                }
-            } else {
-                Text(
-                    "Nothing waiting. Everything you save is sent to LetoBank " +
-                        "on this network and queued until it gets there.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            }
+
+            if (busy) {
+                LinearProgressIndicator(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Text(
-                "Last sync: ${formatTimestamp(prefs.lastSync)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            TuiPanel("NEW TRANSACTION") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TuiTab("EXPENSE", expense) { expense = true }
+                    TuiTab("INCOME", !expense) { expense = false }
+                    Spacer(Modifier.weight(1f))
+                    DateChip(date) { date = it }
+                }
+
+                TuiField(
+                    "AMOUNT",
+                    amountText,
+                    { amountText = it.filterAmount() },
+                    keyboardType = KeyboardType.Decimal,
+                )
+                TuiSelector("ACCOUNT", account, meta.accounts) { account = it }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TuiField("PAYEE", payee, { payee = it })
+                    val suggestions = remember(payee, meta.payees) {
+                        if (payee.trim().length < 2) {
+                            emptyList()
+                        } else {
+                            meta.payees
+                                .filter { it.contains(payee.trim(), ignoreCase = true) }
+                                .filter { !it.equals(payee.trim(), ignoreCase = true) }
+                                .take(4)
+                        }
+                    }
+                    if (suggestions.isNotEmpty()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        ) {
+                            suggestions.forEach { suggestion ->
+                                Text(
+                                    "[ ${suggestion.uppercase(Locale.US)} ]",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .border(1.dp, MaterialTheme.colorScheme.outline)
+                                        .clickable { payee = suggestion }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                TuiSelector(
+                    "CATEGORY",
+                    category,
+                    meta.categories,
+                    allowBlank = true,
+                ) { category = it }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TuiSelector(
+                        "PAYMENT",
+                        payment,
+                        meta.payments,
+                        modifier = Modifier.weight(1f),
+                        allowBlank = true,
+                    ) { payment = it }
+                    TuiSelector(
+                        "STATUS",
+                        statusLabel(status),
+                        meta.statuses.map(::statusLabel),
+                        modifier = Modifier.weight(1f),
+                    ) { label ->
+                        status = meta.statuses.firstOrNull {
+                            statusLabel(it) == label
+                        } ?: "cleared"
+                    }
+                }
+
+                TuiField("TAGS", tags, { tags = it })
+                TuiField("MEMO", memo, { memo = it }, singleLine = false, minLines = 2)
+                TuiField("NUMBER", number, { number = it })
+
+                TuiButton("SAVE", ::save)
+            }
+
+            if (pending.isNotEmpty()) {
+                TuiPanel("OUTBOX · ${pending.size}") {
+                    pending.forEach { item -> PendingRow(item) }
+                    TuiButton("SYNC NOW", ::syncNow, primary = false)
+                }
+            } else {
+                Text(
+                    ":: outbox empty — captures sync automatically",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = dim,
+                )
+            }
+
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun PendingRow(item: Pending) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-        shape = RoundedCornerShape(12.dp),
+private fun Header(onOpenSettings: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        item.payee.ifBlank { item.category.ifBlank { "(no payee)" } },
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        listOf(item.date, item.account, item.category)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        Column(Modifier.weight(1f)) {
+            Row {
                 Text(
-                    formatAmount(item.amount),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (item.amount > 0) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    "LETOBANK",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    " GO",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
-            item.error?.let { error ->
-                Text(
-                    error,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            Text(
+                ":: quick capture · v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        TuiLink("SETTINGS", onOpenSettings)
     }
 }
 
 @Composable
-private fun DateButton(date: String, onDate: (String) -> Unit) {
+private fun DateChip(date: String, onDate: (String) -> Unit) {
     val context = LocalContext.current
     val parsed = runCatching { LocalDate.parse(date) }.getOrDefault(LocalDate.now())
-    OutlinedButton(
-        onClick = {
-            DatePickerDialog(
-                context,
-                { _, year, month, day ->
-                    onDate(LocalDate.of(year, month + 1, day).toString())
-                },
-                parsed.year,
-                parsed.monthValue - 1,
-                parsed.dayOfMonth,
-            ).show()
-        },
+    Column(
+        Modifier
+            .border(1.dp, MaterialTheme.colorScheme.outline)
+            .clickable {
+                DatePickerDialog(
+                    context,
+                    { _, year, month, day ->
+                        onDate(LocalDate.of(year, month + 1, day).toString())
+                    },
+                    parsed.year,
+                    parsed.monthValue - 1,
+                    parsed.dayOfMonth,
+                ).show()
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Text(date)
+        Text(
+            "DATE",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(date, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
-/** A labelled dropdown that stays readable on a narrow phone screen. */
 @Composable
-private fun Selector(
-    label: String,
-    value: String,
-    options: List<String>,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    allowBlank: Boolean = false,
-    blankLabel: String = "— none —",
-) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        OutlinedButton(
-            onClick = { open = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-        ) {
-            Column(
-                Modifier.weight(1f),
-                horizontalAlignment = Alignment.Start,
-            ) {
+private fun PendingRow(item: Pending) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "▸ ",
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (item.error != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+            )
+            Column(Modifier.weight(1f)) {
                 Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    value.ifBlank { blankLabel },
+                    item.payee.ifBlank { item.category.ifBlank { "(no payee)" } },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Text("▾")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (allowBlank) {
-                DropdownMenuItem(
-                    text = { Text(blankLabel) },
-                    onClick = {
-                        onSelect("")
-                        open = false
-                    },
+                Text(
+                    listOf(item.date, item.account, item.category)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option) },
-                    onClick = {
-                        onSelect(option)
-                        open = false
-                    },
-                )
-            }
+            Text(
+                formatAmount(item.amount),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (item.amount > 0) {
+                    MaterialTheme.colorScheme.secondary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
         }
+        item.error?.let { error ->
+            Text(
+                "! $error",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
     }
 }
 

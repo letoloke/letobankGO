@@ -14,6 +14,8 @@ the phone never edits or deletes anything.
 - **Share into it**: send a bank SMS or notification from any app through the
   Android share sheet; the amount, payee and expense/income hint are filled in
   and the full text is kept as the memo.
+- **Terminal-inspired UI**: monospace type, boxed panels, cyan/green accents and
+  a bottom status line, in the spirit of btop++ and superfile.
 
 ## Pairing
 

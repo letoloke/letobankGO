@@ -4,22 +4,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +41,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
 
     var url by remember { mutableStateOf(prefs.serverUrl) }
     var token by remember { mutableStateOf(prefs.token) }
@@ -59,7 +57,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         val pairing = Pairing.parse(contents)
         if (pairing == null) {
             failed = true
-            status = "That QR code is not a LetoBank pairing code."
+            status = "that QR code is not a LetoBank pairing code"
             return@rememberLauncherForActivityResult
         }
         url = pairing.serverUrl
@@ -67,7 +65,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         prefs.serverUrl = pairing.serverUrl
         prefs.token = pairing.token
         failed = false
-        status = "QR scanned. Tap Save & test to connect."
+        status = "QR scanned — tap SAVE & TEST to connect"
     }
 
     LaunchedEffect(tick) {
@@ -77,6 +75,15 @@ fun SettingsScreen(onBack: () -> Unit) {
     fun store() {
         prefs.serverUrl = url
         prefs.token = token
+    }
+
+    fun launchScanner() {
+        val options = ScanOptions()
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setPrompt("scan the LetoBank pairing code")
+            .setBeepEnabled(false)
+            .setOrientationLocked(false)
+        scanLauncher.launch(options)
     }
 
     fun test() {
@@ -94,18 +101,28 @@ fun SettingsScreen(onBack: () -> Unit) {
                         prefs.lastSync = System.currentTimeMillis()
                     }
                     val accounts = meta?.accounts?.size ?: 0
-                    "Connected to ${ping.optString("app")} " +
-                        "${ping.optString("version")} — $accounts accounts"
+                    "ok: ${ping.optString("app")} ${ping.optString("version")} — " +
+                        "$accounts accounts"
                 }
             }
             busy = false
             failed = result.isFailure
-            status = result.getOrElse { "Failed: ${it.message}" }
+            status = result.getOrElse { "fail: ${it.message}" }
             tick++
         }
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            TuiStatusBar(
+                configured = prefs.configured,
+                pending = waiting,
+                lastSync = prefs.lastSync,
+                version = BuildConfig.VERSION_NAME,
+            )
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -116,92 +133,88 @@ fun SettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("Back") }
+                TuiLink("BACK", onBack)
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    "Settings",
+                    ":: config",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 
             Text(
-                "On the desktop open Tools → Connect LetoBank GO (QR)… and " +
-                    "scan the code here. You can also paste the address and " +
-                    "token printed in the terminal. Both devices must be on " +
+                "on the desktop open Tools → Connect LetoBank GO (QR)… and " +
+                    "scan the code here. you can also paste the address and " +
+                    "token printed in the terminal. both devices must be on " +
                     "the same network.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = dim,
             )
 
-            OutlinedButton(
-                onClick = {
-                    val options = ScanOptions()
-                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                        .setPrompt("Scan the LetoBank QR code")
-                        .setBeepEnabled(false)
-                        .setOrientationLocked(false)
-                    scanLauncher.launch(options)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Scan QR code")
+            TuiPanel("CONNECTION") {
+                TuiButton("SCAN QR CODE", { launchScanner() }, primary = false)
+
+                TuiField(
+                    "SERVER",
+                    url,
+                    { url = it },
+                    keyboardType = KeyboardType.Uri,
+                )
+                TuiField("TOKEN", token, { token = it })
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TuiButton(
+                        "SAVE & TEST",
+                        { test() },
+                        Modifier.weight(1f),
+                    )
+                    TuiButton(
+                        "SAVE",
+                        {
+                            store()
+                            failed = false
+                            status = "saved"
+                        },
+                        Modifier.weight(1f),
+                        primary = false,
+                    )
+                }
+
+                if (busy) {
+                    LinearProgressIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+
+                status?.let { message ->
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (failed) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.secondary
+                        },
+                    )
+                }
             }
 
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Server address") },
-                placeholder = { Text("http://192.168.1.10:8787") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
-                value = token,
-                onValueChange = { token = it },
-                label = { Text("Token") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { test() }) { Text("Save & test") }
-                OutlinedButton(
-                    onClick = {
-                        store()
-                        failed = false
-                        status = "Saved"
-                    },
-                ) { Text("Save") }
-            }
-
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-
-            status?.let { message ->
+            TuiPanel("OUTBOX") {
                 Text(
-                    message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (failed) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
+                    "waiting: $waiting",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "last sync: ${formatTimestamp(prefs.lastSync)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = dim,
                 )
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-            Text("Outbox", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "$waiting transaction(s) waiting",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "Last sync: ${formatTimestamp(prefs.lastSync)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
