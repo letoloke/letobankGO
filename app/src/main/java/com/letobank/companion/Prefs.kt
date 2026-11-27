@@ -1,0 +1,46 @@
+package com.letobank.companion
+
+import android.content.Context
+
+/** Small key/value store for the server address, token and cached metadata. */
+class Prefs(context: Context) {
+    private val sp = context.applicationContext
+        .getSharedPreferences("letobank", Context.MODE_PRIVATE)
+
+    var serverUrl: String
+        get() = sp.getString(KEY_URL, "").orEmpty()
+        set(value) {
+            sp.edit().putString(KEY_URL, value.trim().trimEnd('/')).apply()
+        }
+
+    var token: String
+        get() = sp.getString(KEY_TOKEN, "").orEmpty()
+        set(value) {
+            sp.edit().putString(KEY_TOKEN, value.trim()).apply()
+        }
+
+    var metaJson: String
+        get() = sp.getString(KEY_META, "").orEmpty()
+        set(value) {
+            sp.edit().putString(KEY_META, value).apply()
+        }
+
+    val meta: Meta
+        get() = Meta.parse(metaJson) ?: Meta.EMPTY
+
+    var lastSync: Long
+        get() = sp.getLong(KEY_LAST_SYNC, 0L)
+        set(value) {
+            sp.edit().putLong(KEY_LAST_SYNC, value).apply()
+        }
+
+    val configured: Boolean
+        get() = serverUrl.isNotBlank() && token.isNotBlank()
+
+    private companion object {
+        const val KEY_URL = "server_url"
+        const val KEY_TOKEN = "token"
+        const val KEY_META = "meta_json"
+        const val KEY_LAST_SYNC = "last_sync"
+    }
+}

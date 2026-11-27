@@ -1,0 +1,75 @@
+# LetoBank Companion (Android)
+
+Small capture-only companion for [LetoBank](../contapy). It records a
+transaction in a few taps, keeps it in a local outbox, and sends it to the
+desktop app over the local network. The desktop remains the source of truth:
+the phone never edits or deletes anything.
+
+- **Kotlin + Jetpack Compose**, AGP 9.5 with built-in Kotlin, minSdk 26.
+- **No annotation processors**: plain `SQLiteOpenHelper` for the outbox.
+- **Work syncs in the background** every 15 minutes while on a network, plus
+  immediately after Save and when the app opens.
+- **Retries are safe**: every row carries a `uuid`; LetoBank answers
+  `duplicate` for one it already has, so a dropped connection cannot double-post.
+
+## Pairing
+
+1. Start LetoBank on the desktop (`./run.sh`). It prints:
+
+   ```
+   LAN sync: http://<your-lan-ip>:8787  token: <generated-token>
+   ```
+
+2. On the phone open **Settings**, paste the address and the token, then
+   **Save & test**. A working pair reports the desktop app version and the
+   number of accounts.
+
+Both devices must be on the same network. The endpoint speaks plain HTTP and is
+protected only by the token, so treat it as a home-LAN tool.
+
+## Building
+
+```bash
+export JAVA_HOME=/opt/android-studio/jbr      # Studio's bundled JDK
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or open the folder in Android Studio and press Run. `local.properties` points at
+the SDK (`~/Android/Sdk`); Studio rewrites it if needed.
+
+## What the form sends
+
+| Field | Notes |
+|---|---|
+| Date | ISO `YYYY-MM-DD`, defaults to today |
+| Account | must match a desktop account name |
+| Amount + Expense/Income | sent signed; negative is an expense |
+| Payee, Memo, Tags, Number | free text |
+| Category | optional; unknown categories are created on the desktop |
+| Payment, Status | optional; status defaults to `cleared` |
+
+Reference data (accounts, categories, payees, payments, tags, statuses) comes
+from `GET /api/meta` and is cached locally, so the form still works when the
+desktop is off. Captures queue up and drain when it is back.
+
+## Layout
+
+```
+app/src/main/java/com/letobank/companion/
+  MainActivity.kt     navigation between capture and settings
+  CaptureScreen.kt    the form, pending outbox and manual "Sync now"
+  SettingsScreen.kt   server address, token, test connection
+  QueueDb.kt          SQLite outbox (one table)
+  SyncClient.kt       HttpURLConnection client, no third-party HTTP stack
+  Syncer.kt           post + meta refresh, WorkManager periodic job
+  Meta.kt, Prefs.kt   cached reference data and settings
+  Theme.kt, Ui.kt     dark Material 3 palette and small helpers
+```
+
+## Not implemented yet
+
+- Editing or deleting transactions (intentionally: append-only sync).
+- Share-sheet and home-screen widget.
+- Split transactions and transfers.
+- Multi-server profiles.
