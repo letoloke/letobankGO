@@ -1,8 +1,8 @@
 # LetoBank Companion (Android)
 
-Small capture-only companion for [LetoBank](../contapy). It records a
-transaction in a few taps, keeps it in a local outbox, and sends it to the
-desktop app over the local network. The desktop remains the source of truth:
+Small capture-only companion for [LetoBank](https://github.com/letoloke/letobank).
+It records a transaction in a few taps, keeps it in a local outbox, and sends it to
+the desktop app over the local network. The desktop remains the source of truth:
 the phone never edits or deletes anything.
 
 - **Kotlin + Jetpack Compose**, AGP 9.5 with built-in Kotlin, minSdk 26.
@@ -96,3 +96,7 @@ app/src/main/java/com/letobank/companion/
 - Home-screen widget.
 - Split transactions and transfers.
 - Multi-server profiles.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
